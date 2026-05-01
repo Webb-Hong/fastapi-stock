@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+.vscode/
+*.egg-info/
+dist/
+build/
+.git/
+plots/
