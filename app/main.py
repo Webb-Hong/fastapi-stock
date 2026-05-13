@@ -4,7 +4,8 @@ import pandas as pd
 import numpy as np
 from app.data import get_stock_data
 from app.preprocess import compute_features, fourier_denoise
-from app.visualize import plot_price_logreturn, _fig_to_base64
+from app.visualize import plot_price_logreturn, _fig_to_base64, plot_cutoff_search_results
+from app.search_cutoff import search_optimal_cutoff as search_cutoff_cv
 from app.models.arima import train_arima, predict_arima
 from app.models.xgboost import train_xgb, predict_xgb
 from app.models.lstm import train_lstm, predict_lstm
@@ -54,6 +55,42 @@ def fourier_transform(ticker: str, cutoff: float = 0.3):
         return {"denoise_plot": _fig_to_base64(fig)}
     except Exception as e:
         print("FOURIER ERROR:", e)
+        return {"error": str(e)}
+
+
+# =========================
+# Search Optimal Cutoff
+# =========================
+@app.get("/search_optimal_cutoff/{ticker}")
+def search_optimal_cutoff_endpoint(ticker: str, forecast_days: int = 5):
+    try:
+        search_result = search_cutoff_cv(ticker, forecast_days=forecast_days)
+        optimal_cutoff = search_result["optimal_cutoff"]
+        results = search_result["results"]
+
+        # Generate search plot
+        search_plot_b64 = plot_cutoff_search_results(
+            cutoff_values=results["cutoff_values"],
+            denoised_mse_avg=results["denoised_mse_avg"],
+            denoised_mse_folds=results["denoised_mse_folds"],
+            original_mse_avg=results["original_mse_avg"],
+            original_mse_folds=results["original_mse_folds"],
+            optimal_cutoff=optimal_cutoff,
+            ticker=ticker,
+            show_folds=False
+        )
+
+        # Generate final predictions using optimal cutoff
+        final_predictions = predict_stock(ticker, forecast_days=forecast_days, cutoff=optimal_cutoff)
+
+        return {
+            "search_plot": search_plot_b64,
+            "optimal_cutoff": optimal_cutoff,
+            "final_predictions": final_predictions,
+            "search_results": results
+        }
+    except Exception as e:
+        print("SEARCH ERROR:", e)
         return {"error": str(e)}
 
 
