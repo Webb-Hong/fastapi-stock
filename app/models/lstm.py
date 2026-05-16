@@ -1,40 +1,34 @@
+import os
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+import warnings
+warnings.filterwarnings('ignore')
+
 import numpy as np
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, Dense
+from tensorflow.keras.callbacks import EarlyStopping
 
-def train_lstm(series, lag=5):
-    # 建立 X, y
-    X, y = [], []
-    for i in range(lag, len(series)):
-        X.append(series[i-lag:i])
-        y.append(series[i])
-    X = np.array(X).reshape(-1, lag, 1)  # (samples, timesteps, features)
-    y = np.array(y)
 
-    # 建立模型
-    model = Sequential([
-        LSTM(50, input_shape=(lag, 1)),
-        Dense(1)
-    ])
+def train_lstm(series, lag=5, epochs=100):
+    series = np.asarray(series, dtype=float)
+    n = len(series) - lag
+    idx = np.arange(lag) + np.arange(n)[:, None]
+    X = series[idx].reshape(n, lag, 1)
+    y = series[lag:]
+
+    model = Sequential([LSTM(50, input_shape=(lag, 1)), Dense(1)])
     model.compile(optimizer='adam', loss='mse')
-    model.fit(X, y, epochs=20, verbose=0)
-
+    es = EarlyStopping(monitor='loss', patience=10, restore_best_weights=True)
+    model.fit(X, y, epochs=epochs, callbacks=[es], verbose=0)
     return model
 
+
 def predict_lstm(model, last_window, steps=5):
-    """
-    model: 已訓練 LSTM
-    last_window: 最近 lag 個值
-    steps: 預測步數
-    """
+    lag = model.input_shape[1]
+    window = np.asarray(last_window, dtype=float).flatten()[-lag:]
     preds = []
-    lag = len(last_window)
-    window = np.array(last_window).reshape(-1)  # 一維
-
     for _ in range(steps):
-        x_input = window[-lag:].reshape(1, lag, 1)  # shape=(1, lag, 1)
-        pred = model.predict(x_input, verbose=0)[0][0]
-        preds.append(float(pred))  # 轉成 float, 可 JSON 序列化
-        window = np.append(window, pred)  # 更新 window
-
+        pred = float(model.predict(window.reshape(1, lag, 1), verbose=0)[0, 0])
+        preds.append(pred)
+        window = np.append(window[1:], pred)
     return preds

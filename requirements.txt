@@ -1,12 +1,23 @@
+# Python 3.10 – 3.12
+
+# Web framework
 fastapi==0.135.3
 uvicorn==0.43.0
+python-multipart==0.0.28
+
+# Data & visualization
 matplotlib==3.10.0
 pandas==2.2.3
 numpy==2.1.3
 yfinance==1.2.0
+
+# Time series & ML models
 statsmodels==0.14.6
 pmdarima==2.1.1
 xgboost==3.2.0
 tensorflow==2.21.0
+
+# Frontend & utilities
 streamlit==1.45.1
 requests==2.33.1
+tqdm==4.67.1
